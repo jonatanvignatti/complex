@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz · Números Complejos · Ingeniería</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+  :root {
+    --bg: #0e0f14;
+    --surface: #16181f;
+    --card: #1c1f2a;
+    --border: #2a2d3a;
+    --accent: #6c8fff;
+    --accent2: #a78bfa;
+    --ok: #34d399;
+    --err: #f87171;
+    --warn: #fbbf24;
+    --text: #e8eaf0;
+    --muted: #8b8fa8;
+    --radius: 10px;
+    --font: 'Georgia', serif;
+    --mono: 'Courier New', monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 2rem;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 1.9rem;
+    font-weight: normal;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 0.92rem;
+    font-style: italic;
+  }
+  .badge-row {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+  }
+  .badge {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 0.25rem 0.85rem;
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .badge span { color: var(--accent); }
+
+  #progress-bar-wrap {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0.6rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  #progress-bar-wrap small { color: var(--muted); font-size: 0.8rem; white-space: nowrap; font-family: var(--mono); }
+  #bar-outer { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  #bar-inner { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); width: 0%; transition: width 0.4s ease; border-radius: 3px; }
+  #timer-display { font-family: var(--mono); font-size: 0.85rem; color: var(--warn); white-space: nowrap; }
+
+  main { max-width: 820px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .q-block {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1.5rem;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .q-block.answered-ok { border-color: var(--ok); }
+  .q-block.answered-err { border-color: var(--err); }
+
+  .q-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.1rem 1.3rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .q-num {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    padding: 0.2rem 0.5rem;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+  .q-tag {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--accent2);
+    background: rgba(167,139,250,0.08);
+    border: 1px solid rgba(167,139,250,0.2);
+    border-radius: 4px;
+    padding: 0.15rem 0.45rem;
+    margin-left: auto;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+  .q-text { font-size: 0.97rem; color: var(--text); flex: 1; }
+
+  .q-options { padding: 0.8rem 1.3rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; }
+  .opt {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0.6rem 0.9rem;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    font-size: 0.92rem;
+  }
+  .opt:hover { border-color: var(--accent); background: rgba(108,143,255,0.06); }
+  .opt.selected { border-color: var(--accent); background: rgba(108,143,255,0.1); }
+  .opt.correct { border-color: var(--ok); background: rgba(52,211,153,0.1); }
+  .opt.wrong { border-color: var(--err); background: rgba(248,113,113,0.1); }
+  .opt.disabled { cursor: default; pointer-events: none; }
+  .opt-letter {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--muted);
+    background: var(--border);
+    border-radius: 4px;
+    padding: 0.1rem 0.4rem;
+    min-width: 24px;
+    text-align: center;
+  }
+  .opt.correct .opt-letter { background: var(--ok); color: #0e0f14; }
+  .opt.wrong .opt-letter { background: var(--err); color: #0e0f14; }
+  .opt.selected .opt-letter { background: var(--accent); color: #0e0f14; }
+
+  .explanation {
+    margin: 0.4rem 1.3rem 0.9rem;
+    padding: 0.75rem 1rem;
+    background: rgba(108,143,255,0.05);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 6px 6px 0;
+    font-size: 0.88rem;
+    color: var(--muted);
+    display: none;
+    font-style: italic;
+  }
+  .explanation.show { display: block; }
+
+  #results-panel {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2.5rem;
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  #results-panel h2 { font-size: 1.5rem; font-weight: normal; margin-bottom: 0.5rem; }
+  #score-display { font-size: 3.5rem; font-weight: bold; color: var(--accent); margin: 1rem 0; font-family: var(--mono); }
+  #score-label { color: var(--muted); font-size: 0.95rem; margin-bottom: 1.5rem; }
+  #nota-display { font-size: 1.1rem; margin-bottom: 0.5rem; }
+
+  .stat-grid { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin: 1.5rem 0; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 1.5rem; }
+  .stat-val { font-size: 1.6rem; font-family: var(--mono); }
+  .stat-lbl { font-size: 0.75rem; color: var(--muted); margin-top: 0.15rem; }
+
+  .topic-summary { text-align: left; margin-top: 1.5rem; }
+  .topic-summary h3 { font-size: 0.9rem; color: var(--muted); margin-bottom: 0.6rem; font-weight: normal; text-transform: uppercase; letter-spacing: 0.08em; }
+  .topic-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; font-size: 0.88rem; }
+  .topic-name { flex: 1; color: var(--muted); }
+  .topic-bar-wrap { width: 120px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .topic-bar { height: 100%; background: var(--ok); border-radius: 3px; }
+  .topic-pct { font-family: var(--mono); font-size: 0.8rem; width: 36px; text-align: right; }
+
+  button.btn-main {
+    background: var(--accent);
+    color: #0e0f14;
+    border: none;
+    border-radius: 8px;
+    padding: 0.75rem 2rem;
+    font-size: 0.95rem;
+    cursor: pointer;
+    margin: 0.4rem;
+    transition: opacity 0.15s;
+    font-family: var(--font);
+  }
+  button.btn-main:hover { opacity: 0.88; }
+  button.btn-sec {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 2rem;
+    font-size: 0.95rem;
+    cursor: pointer;
+    margin: 0.4rem;
+    transition: border-color 0.15s;
+    font-family: var(--font);
+  }
+  button.btn-sec:hover { border-color: var(--accent); }
+
+  #submit-btn {
+    display: block;
+    margin: 1.5rem auto 0;
+    background: var(--accent2);
+    color: #0e0f14;
+    border: none;
+    border-radius: 8px;
+    padding: 0.9rem 2.5rem;
+    font-size: 1rem;
+    cursor: pointer;
+    font-family: var(--font);
+    transition: opacity 0.15s;
+  }
+  #submit-btn:hover { opacity: 0.88; }
+
+  .katex { font-size: 1em; }
+  footer { text-align: center; color: var(--muted); font-size: 0.78rem; padding: 2rem; border-top: 1px solid var(--border); font-style: italic; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Números Complejos</h1>
+  <p>Repaso de alto nivel · Ingeniería de Ciencias Básicas</p>
+  <div class="badge-row">
+    <div class="badge">40 preguntas</div>
+    <div class="badge">Tiempo: <span id="time-badge">60 min</span></div>
+    <div class="badge">Temas: <span>5.1 – 5.5</span></div>
+  </div>
+</header>
+
+<div id="progress-bar-wrap">
+  <small id="progress-text">0 / 40</small>
+  <div id="bar-outer"><div id="bar-inner"></div></div>
+  <div id="timer-display">60:00</div>
+</div>
+
+<main>
+  <div id="results-panel">
+    <h2>Resultado Final</h2>
+    <div id="score-display">—</div>
+    <div id="score-label">respuestas correctas de 40</div>
+    <div id="nota-display"></div>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-val" id="stat-ok" style="color:var(--ok)">—</div><div class="stat-lbl">Correctas</div></div>
+      <div class="stat"><div class="stat-val" id="stat-err" style="color:var(--err)">—</div><div class="stat-lbl">Incorrectas</div></div>
+      <div class="stat"><div class="stat-val" id="stat-skip" style="color:var(--warn)">—</div><div class="stat-lbl">Sin responder</div></div>
+      <div class="stat"><div class="stat-val" id="stat-time" style="color:var(--accent)">—</div><div class="stat-lbl">Tiempo usado</div></div>
+    </div>
+    <div class="topic-summary">
+      <h3>Rendimiento por tema</h3>
+      <div id="topic-rows"></div>
+    </div>
+    <div style="margin-top:1.5rem">
+      <button class="btn-main" onclick="restartQuiz()">Reiniciar prueba</button>
+      <button class="btn-sec" onclick="window.scrollTo({top:0,behavior:'smooth'})">Revisar respuestas</button>
+    </div>
+  </div>
+
+  <div id="quiz-container"></div>
+  <button id="submit-btn" onclick="submitQuiz()">Entregar prueba</button>
+</main>
+
+<footer>Universidad de La Serena · Introducción al Álgebra · Unidad 5</footer>
+
+<script>
+const QUESTIONS = [
+  // 5.1 Definición
+  {
+    id:1, tag:"5.1",
+    q:"La unidad imaginaria \\(i\\) se define como:",
+    opts:["\\(i = \\sqrt{-1}\\), es decir, \\(i^2 = -1\\)","\\(i = -1\\)","\\(i\\) es un símbolo sin valor aritmético definido","\\(i^2 = 1\\)"],
+    ans:0,
+    exp:"Por definición, \\(i\\) satisface \\(i^2 = -1\\); la expresión \\(i=\\sqrt{-1}\\) es la convención estándar."
+  },
+  {
+    id:2, tag:"5.1",
+    q:"El conjunto de los números complejos \\(\\mathbb{C}\\) se define como:",
+    opts:["\\(\\{a+bi : a,b \\in \\mathbb{R}\\}\\)","\\(\\{a+bi : a,b \\in \\mathbb{Z}\\}\\)","\\(\\{a+bi : a \\in \\mathbb{R},\\, b \\in \\mathbb{Q}\\}\\)","\\(\\{bi : b \\in \\mathbb{R}\\}\\)"],
+    ans:0,
+    exp:"Un número complejo es par ordenado \\((a,b)\\) con \\(a,b\\in\\mathbb{R}\\), escrito \\(a+bi\\)."
+  },
+  {
+    id:3, tag:"5.1",
+    q:"¿Cuál de las siguientes afirmaciones es correcta respecto a la inclusión de conjuntos numéricos?",
+    opts:["\\(\\mathbb{N}\\subset\\mathbb{Z}\\subset\\mathbb{Q}\\subset\\mathbb{R}\\subset\\mathbb{C}\\)","\\(\\mathbb{R}\\subset\\mathbb{C}\\subset\\mathbb{Q}\\)","\\(\\mathbb{C}\\subset\\mathbb{R}\\)","\\(\\mathbb{Q}\\) y \\(\\mathbb{R}\\) son subconjuntos de \\(\\mathbb{C}\\) pero \\(\\mathbb{Z}\\) no"],
+    ans:0,
+    exp:"La cadena de inclusiones correcta es \\(\\mathbb{N}\\subset\\mathbb{Z}\\subset\\mathbb{Q}\\subset\\mathbb{R}\\subset\\mathbb{C}\\)."
+  },
+  {
+    id:4, tag:"5.1",
+    q:"Si \\(z = a + bi\\), ¿qué condición hace que \\(z\\) sea un número real puro?",
+    opts:["\\(b = 0\\)","\\(a = 0\\)","\\(a = b\\)","\\(|z|=1\\)"],
+    ans:0,
+    exp:"Cuando \\(b=0\\), la parte imaginaria desaparece y \\(z=a\\in\\mathbb{R}\\)."
+  },
+  {
+    id:5, tag:"5.1",
+    q:"¿Cuál de los siguientes NO es un número complejo en sentido estricto, sino un caso particular?",
+    opts:["\\(3\\) (número real)","\\(2 + 5i\\)","\\(-i\\)","\\(0 + 0i\\)"],
+    ans:0,
+    exp:"\\(3 = 3 + 0i\\) es un número complejo con parte imaginaria nula, es decir, un real. Todos los reales son complejos, pero la pregunta busca el caso particular."
+  },
+  // 5.2 Operatoria
+  {
+    id:6, tag:"5.2",
+    q:"Dados \\(z_1 = 3-2i\\) y \\(z_2 = 1+4i\\), el producto \\(z_1 z_2\\) es:",
+    opts:["\\(11 + 10i\\)","\\(3 + 8i\\)","\\(11 - 10i\\)","\\(-5 + 14i\\)"],
+    ans:0,
+    exp:"\\((3-2i)(1+4i) = 3+12i-2i-8i^2 = 3+10i+8 = 11+10i\\)."
+  },
+  {
+    id:7, tag:"5.2",
+    q:"El conjugado de \\(z = -4 + 7i\\) es:",
+    opts:["\\(-4 - 7i\\)","\\(4 - 7i\\)","\\(4 + 7i\\)","\\(-4 + 7i\\)"],
+    ans:0,
+    exp:"El conjugado \\(\\bar{z}\\) se obtiene cambiando el signo de la parte imaginaria: \\(\\overline{-4+7i}=-4-7i\\)."
+  },
+  {
+    id:8, tag:"5.2",
+    q:"El módulo de \\(z = 5 - 12i\\) es:",
+    opts:["\\(13\\)","\\(17\\)","\\(7\\)","\\(\\sqrt{119}\\)"],
+    ans:0,
+    exp:"\\(|z|=\\sqrt{5^2+(-12)^2}=\\sqrt{25+144}=\\sqrt{169}=13\\)."
+  },
+  {
+    id:9, tag:"5.2",
+    q:"La división \\(\\dfrac{2+3i}{1-i}\\) en forma \\(a+bi\\) es:",
+    opts:["\\(-\\tfrac{1}{2}+\\tfrac{5}{2}i\\)","\\(2-3i\\)","\\(\\tfrac{5}{2}+\\tfrac{1}{2}i\\)","\\(1+2i\\)"],
+    ans:0,
+    exp:"Multiplicar por conjugado: \\(\\frac{(2+3i)(1+i)}{(1-i)(1+i)}=\\frac{2+2i+3i-3}{2}=\\frac{-1+5i}{2}=-\\tfrac{1}{2}+\\tfrac{5}{2}i\\)."
+  },
+  {
+    id:10, tag:"5.2",
+    q:"¿Qué propiedad expresa que \\(z\\cdot\\bar{z} = |z|^2\\)?",
+    opts:["Relación entre módulo y conjugado","Propiedad conmutativa","Ley de absorción","Propiedad distributiva del conjugado"],
+    ans:0,
+    exp:"\\(z\\cdot\\bar{z}=(a+bi)(a-bi)=a^2+b^2=|z|^2\\). Esta es la relación fundamental entre módulo y conjugado."
+  },
+  {
+    id:11, tag:"5.2",
+    q:"Si \\(z_1 = 2+i\\) y \\(z_2 = -1+3i\\), entonces \\(\\overline{z_1+z_2}\\) es igual a:",
+    opts:["\\(1 - 4i\\)","\\(1 + 4i\\)","\\(-1 + 4i\\)","\\(3 - 4i\\)"],
+    ans:0,
+    exp:"\\(z_1+z_2=1+4i\\), luego \\(\\overline{1+4i}=1-4i\\). Se usa que \\(\\overline{z_1+z_2}=\\bar z_1+\\bar z_2\\)."
+  },
+  {
+    id:12, tag:"5.2",
+    q:"La potencia \\(i^{47}\\) es igual a:",
+    opts:["\\(-i\\)","\\(i\\)","\\(-1\\)","\\(1\\)"],
+    ans:0,
+    exp:"El ciclo de potencias de \\(i\\) tiene período 4. \\(47=4\\cdot11+3\\), luego \\(i^{47}=i^3=-i\\)."
+  },
+  {
+    id:13, tag:"5.2",
+    q:"Si \\(|z_1|=3\\) y \\(|z_2|=5\\), entonces \\(|z_1 z_2|\\) es:",
+    opts:["\\(15\\)","\\(8\\)","\\(2\\)","Depende del argumento"],
+    ans:0,
+    exp:"Por la propiedad \\(|z_1 z_2|=|z_1||z_2|\\), el módulo del producto es \\(3\\cdot5=15\\)."
+  },
+  {
+    id:14, tag:"5.2",
+    q:"El recíproco de \\(z = 3 + 4i\\) es:",
+    opts:["\\(\\dfrac{3}{25} - \\dfrac{4}{25}i\\)","\\(\\dfrac{1}{3+4i}\\) sin simplificar","\\(\\dfrac{3}{5} - \\dfrac{4}{5}i\\)","\\(-3+4i\\)"],
+    ans:0,
+    exp:"\\(\\frac{1}{3+4i}=\\frac{3-4i}{(3+4i)(3-4i)}=\\frac{3-4i}{25}=\\tfrac{3}{25}-\\tfrac{4}{25}i\\)."
+  },
+  // 5.3 Interpretación geométrica
+  {
+    id:15, tag:"5.3",
+    q:"En el plano de Argand-Gauss, el número complejo \\(z = a + bi\\) se representa como:",
+    opts:["El punto \\((a,b)\\) o el vector \\(\\vec{OP}\\) con \\(P=(a,b)\\)","El punto \\((b,a)\\)","El punto \\((|z|, \\arg z)\\)","El punto \\((a, -b)\\)"],
+    ans:0,
+    exp:"El eje horizontal corresponde a la parte real \\(a\\) y el vertical a la imaginaria \\(b\\); el complejo es el punto \\((a,b)\\)."
+  },
+  {
+    id:16, tag:"5.3",
+    q:"¿Qué figura describe el conjunto \\(\\{z\\in\\mathbb{C}: |z-z_0|=r\\}\\)?",
+    opts:["Una circunferencia de centro \\(z_0\\) y radio \\(r\\)","Un segmento de longitud \\(r\\)","Un disco de radio \\(r\\)","Una elipse"],
+    ans:0,
+    exp:"\\(|z-z_0|=r\\) es la distancia desde \\(z\\) hasta \\(z_0\\) igual a \\(r\\): circunferencia de centro \\(z_0\\) y radio \\(r\\)."
+  },
+  {
+    id:17, tag:"5.3",
+    q:"Geométricamente, la suma \\(z_1 + z_2\\) corresponde a:",
+    opts:["La regla del paralelogramo (diagonal)","La rotación de \\(z_1\\) por el argumento de \\(z_2\\)","La reflexión de \\(z_1\\) respecto al origen","El producto de los módulos"],
+    ans:0,
+    exp:"La adición de complejos es isomorfa a la adición de vectores en \\(\\mathbb{R}^2\\), obtenida por la regla del paralelogramo."
+  },
+  {
+    id:18, tag:"5.3",
+    q:"La desigualdad triangular \\(|z_1+z_2|\\leq |z_1|+|z_2|\\) corresponde geométricamente a:",
+    opts:["El lado de un triángulo no excede la suma de los otros dos","El módulo del producto","La propiedad de conjugados","La simetría respecto al eje real"],
+    ans:0,
+    exp:"Es la versión compleja de la desigualdad triangular clásica: la longitud de un lado es menor o igual a la suma de los otros dos."
+  },
+  {
+    id:19, tag:"5.3",
+    q:"Multiplicar \\(z\\) por \\(i\\) equivale geométricamente a:",
+    opts:["Rotar \\(z\\) en \\(90^\\circ\\) antihorario","Reflejar \\(z\\) respecto al eje real","Escalar \\(z\\) por un factor de \\(-1\\)","Rotar \\(z\\) en \\(180^\\circ\\)"],
+    ans:0,
+    exp:"\\(iz\\) tiene módulo igual al de \\(z\\) pero argumento aumentado en \\(\\pi/2\\) (90° antihorario)."
+  },
+  {
+    id:20, tag:"5.3",
+    q:"¿Qué región del plano complejo representa \\(\\{z: \\text{Re}(z)>0 \\text{ e } \\text{Im}(z)<0\\}\\)?",
+    opts:["Cuarto cuadrante (IV)","Primer cuadrante (I)","Tercer cuadrante (III)","Semiplano superior"],
+    ans:0,
+    exp:"Parte real positiva y parte imaginaria negativa corresponden al cuarto cuadrante (abajo a la derecha)."
+  },
+  // 5.4 Forma cartesiana y trigonométrica
+  {
+    id:21, tag:"5.4",
+    q:"La forma trigonométrica de \\(z = 1 + \\sqrt{3}\\,i\\) es:",
+    opts:["\\(2(\\cos 60^\\circ + i\\sin 60^\\circ)\\)","\\(\\sqrt{2}(\\cos 45^\\circ + i\\sin 45^\\circ)\\)","\\(2(\\cos 30^\\circ + i\\sin 30^\\circ)\\)","\\(\\sqrt{3}(\\cos 60^\\circ + i\\sin 60^\\circ)\\)"],
+    ans:0,
+    exp:"\\(|z|=\\sqrt{1+3}=2\\); \\(\\theta=\\arctan(\\sqrt{3}/1)=60^\\circ\\). Luego \\(z=2(\\cos60^\\circ+i\\sin60^\\circ)\\)."
+  },
+  {
+    id:22, tag:"5.4",
+    q:"El argumento principal de \\(z = -\\sqrt{3} + i\\) (en grados, \\(-180^\\circ<\\theta\\leq180^\\circ\\)) es:",
+    opts:["\\(150^\\circ\\)","\\(30^\\circ\\)","\\(-30^\\circ\\)","\\(210^\\circ\\)"],
+    ans:0,
+    exp:"\\(z\\) está en el segundo cuadrante. \\(\\arctan\\left(\\frac{1}{\\sqrt{3}}\\right)=30^\\circ\\); el argumento es \\(180^\\circ-30^\\circ=150^\\circ\\)."
+  },
+  {
+    id:23, tag:"5.4",
+    q:"Si \\(z = r(\\cos\\theta + i\\sin\\theta)\\), la forma exponencial de Euler correspondiente es:",
+    opts:["\\(re^{i\\theta}\\)","\\(re^{\\theta}\\)","\\(e^{ir\\theta}\\)","\\(r\\,e^{-i\\theta}\\)"],
+    ans:0,
+    exp:"La fórmula de Euler establece \\(e^{i\\theta}=\\cos\\theta+i\\sin\\theta\\), por tanto \\(r(\\cos\\theta+i\\sin\\theta)=re^{i\\theta}\\)."
+  },
+  {
+    id:24, tag:"5.4",
+    q:"El número complejo \\(z = 4e^{i\\cdot 2\\pi/3}\\) en forma cartesiana es:",
+    opts:["\\(-2 + 2\\sqrt{3}\\,i\\)","\\(2 + 2\\sqrt{3}\\,i\\)","\\(-2\\sqrt{3} + 2i\\)","\\(2\\sqrt{3} + 2i\\)"],
+    ans:0,
+    exp:"\\(\\cos(2\\pi/3)=-1/2\\), \\(\\sin(2\\pi/3)=\\sqrt{3}/2\\). Entonces \\(z=4(-1/2+i\\sqrt{3}/2)=-2+2\\sqrt{3}i\\)."
+  },
+  {
+    id:25, tag:"5.4",
+    q:"El producto de dos complejos en forma trigonométrica \\(r_1 e^{i\\theta_1}\\cdot r_2 e^{i\\theta_2}\\) es:",
+    opts:["\\(r_1 r_2\\,e^{i(\\theta_1+\\theta_2)}\\)","\\((r_1+r_2)e^{i\\theta_1\\theta_2}\\)","\\(r_1 r_2\\,e^{i(\\theta_1-\\theta_2)}\\)","\\(r_1 r_2\\,e^{i\\theta_1}\\)"],
+    ans:0,
+    exp:"Al multiplicar módulos se suman y argumentos se suman: \\(r_1 r_2\\,e^{i(\\theta_1+\\theta_2)}\\)."
+  },
+  {
+    id:26, tag:"5.4",
+    q:"¿Cuál es el módulo y el argumento de \\(z = -6i\\)?",
+    opts:["Módulo \\(6\\), argumento \\(-90^\\circ\\)","Módulo \\(6\\), argumento \\(90^\\circ\\)","Módulo \\(-6\\), argumento \\(270^\\circ\\)","Módulo \\(36\\), argumento \\(0^\\circ\\)"],
+    ans:0,
+    exp:"\\(|-6i|=6\\); está en el eje imaginario negativo, argumento \\(-\\pi/2 = -90^\\circ\\)."
+  },
+  {
+    id:27, tag:"5.4",
+    q:"La forma trigonométrica de un número complejo es única si:",
+    opts:["Se exige que \\(\\theta\\in(-\\pi,\\pi]\\) (argumento principal)","Se toma cualquier \\(\\theta\\geq 0\\)","Se fija \\(r>0\\) sin restringir \\(\\theta\\)","El número es puramente imaginario"],
+    ans:0,
+    exp:"El argumento es periódico con período \\(2\\pi\\); la representación es única si se exige el argumento principal \\(\\theta\\in(-\\pi,\\pi]\\)."
+  },
+  // 5.5 Moivre, potencias y raíces
+  {
+    id:28, tag:"5.5",
+    q:"El Teorema de De Moivre establece que \\((r(\\cos\\theta+i\\sin\\theta))^n\\) es igual a:",
+    opts:["\\(r^n(\\cos n\\theta+i\\sin n\\theta)\\)","\\(r^n(\\cos\\theta+i\\sin n\\theta)\\)","\\(nr(\\cos n\\theta+i\\sin n\\theta)\\)","\\(r^n\\cos(n\\theta)\\)"],
+    ans:0,
+    exp:"El Teorema de De Moivre eleva el módulo a la potencia \\(n\\) y multiplica el argumento por \\(n\\): \\(r^n(\\cos n\\theta+i\\sin n\\theta)\\)."
+  },
+  {
+    id:29, tag:"5.5",
+    q:"Usando De Moivre, \\((1+i)^8\\) es igual a:",
+    opts:["\\(16\\)","\\(8i\\)","\\(-16\\)","\\(16i\\)"],
+    ans:0,
+    exp:"\\(1+i=\\sqrt{2}e^{i\\pi/4}\\); \\((\\sqrt{2})^8=16\\), argumento \\(8\\cdot\\pi/4=2\\pi\\equiv 0\\). Luego \\((1+i)^8=16(\\cos0+i\\sin0)=16\\)."
+  },
+  {
+    id:30, tag:"5.5",
+    q:"Las raíces \\(n\\)-ésimas de un número complejo \\(z=re^{i\\theta}\\) son:",
+    opts:["\\(r^{1/n}e^{i(\\theta+2\\pi k)/n}\\) para \\(k=0,1,\\ldots,n-1\\)","\\(r^n e^{i\\theta/n}\\) para todo \\(k\\in\\mathbb{Z}\\)","Una única raíz \\(r^{1/n}e^{i\\theta/n}\\)","\\(r^{1/n}e^{i\\theta n}\\) para \\(k=0,1,\\ldots\\)"],
+    ans:0,
+    exp:"Hay exactamente \\(n\\) raíces distintas, dadas por \\(r^{1/n}e^{i(\\theta+2\\pi k)/n}\\), \\(k=0,\\ldots,n-1\\), equidistribuidas en una circunferencia."
+  },
+  {
+    id:31, tag:"5.5",
+    q:"Las raíces cúbicas de la unidad son:",
+    opts:["\\(1,\\;e^{i2\\pi/3},\\;e^{i4\\pi/3}\\)","\\(1,\\;i,\\;-1\\)","\\(1,\\;e^{i\\pi/3},\\;e^{i2\\pi/3}\\)","\\(1,\\;-1,\\;i,\\;-i\\)"],
+    ans:0,
+    exp:"Las \\(n\\)-ésimas raíces de la unidad son \\(e^{i2\\pi k/n}\\). Para \\(n=3\\): \\(k=0,1,2\\) da \\(1, e^{i2\\pi/3}, e^{i4\\pi/3}\\)."
+  },
+  {
+    id:32, tag:"5.5",
+    q:"Si \\(\\omega = e^{i2\\pi/n}\\) es una raíz primitiva \\(n\\)-ésima de la unidad, entonces la suma \\(1+\\omega+\\omega^2+\\cdots+\\omega^{n-1}\\) es:",
+    opts:["\\(0\\)","\\(1\\)","\\(n\\)","\\(-1\\)"],
+    ans:0,
+    exp:"Es la suma de una progresión geométrica: \\(\\frac{\\omega^n-1}{\\omega-1}=\\frac{1-1}{\\omega-1}=0\\)."
+  },
+  {
+    id:33, tag:"5.5",
+    q:"Las cuatro raíces cuartas de \\(z = 16\\) son:",
+    opts:["\\(2,\\;2i,\\;-2,\\;-2i\\)","\\(4,\\;4i,\\;-4,\\;-4i\\)","\\(2,\\;-2\\)","\\(16^{1/4}\\) únicamente"],
+    ans:0,
+    exp:"\\(16=16e^{i0}\\); raíces: \\(2e^{i\\pi k/2}\\), \\(k=0,1,2,3\\): \\(2, 2i, -2, -2i\\)."
+  },
+  {
+    id:34, tag:"5.5",
+    q:"Mediante De Moivre, \\(\\cos(3\\theta)\\) puede expresarse como:",
+    opts:["\\(4\\cos^3\\theta - 3\\cos\\theta\\)","\\(3\\cos\\theta - 4\\cos^3\\theta\\)","\\(\\cos^3\\theta - 3\\cos\\theta\\sin^2\\theta\\) únicamente","\\(4\\sin^3\\theta - 3\\sin\\theta\\)"],
+    ans:0,
+    exp:"Expandiendo \\((\\cos\\theta+i\\sin\\theta)^3\\) y tomando la parte real: \\(\\cos3\\theta=\\cos^3\\theta-3\\cos\\theta\\sin^2\\theta=4\\cos^3\\theta-3\\cos\\theta\\)."
+  },
+  {
+    id:35, tag:"5.5",
+    q:"¿Cuántas raíces \\(n\\)-ésimas distintas tiene todo número complejo no nulo?",
+    opts:["Exactamente \\(n\\)","Infinitas","Una si es real positivo, \\(n\\) en otro caso","Dos si \\(n\\) es par, una si \\(n\\) es impar"],
+    ans:0,
+    exp:"Por el Teorema Fundamental del Álgebra, todo polinomio de grado \\(n\\) tiene exactamente \\(n\\) raíces complejas (contadas con multiplicidad). Para \\(w^n=z\\neq0\\), hay exactamente \\(n\\) raíces distintas."
+  },
+  {
+    id:36, tag:"5.5",
+    q:"La identidad de Euler \\(e^{i\\pi}+1=0\\) se obtiene evaluando \\(e^{i\\theta}\\) en:",
+    opts:["\\(\\theta=\\pi\\)","\\(\\theta=e\\)","\\(\\theta=2\\pi\\)","\\(\\theta=\\pi/2\\)"],
+    ans:0,
+    exp:"\\(e^{i\\pi}=\\cos\\pi+i\\sin\\pi=-1+0=-1\\); sumando 1: \\(e^{i\\pi}+1=0\\)."
+  },
+  {
+    id:37, tag:"5.5",
+    q:"El módulo de \\(z^n\\) siendo \\(|z|=r\\) es:",
+    opts:["\\(r^n\\)","\\(nr\\)","\\(r^{1/n}\\)","\\(r\\) (el módulo no cambia)"],
+    ans:0,
+    exp:"Por De Moivre, \\(|z^n|=|z|^n=r^n\\). El módulo se eleva a la potencia \\(n\\)."
+  },
+  {
+    id:38, tag:"5.5",
+    q:"Si \\(z=\\sqrt{3}+i\\), ¿cuánto vale \\(z^6\\)?",
+    opts:["\\(-64\\)","\\(64\\)","\\(-64i\\)","\\(64i\\)"],
+    ans:0,
+    exp:"\\(|z|=2\\), \\(\\arg z=30^\\circ\\). \\(z^6=2^6(\\cos180^\\circ+i\\sin180^\\circ)=64(-1)=-64\\)."
+  },
+  {
+    id:39, tag:"5.5",
+    q:"Las raíces cuadradas de \\(z = -9\\) son:",
+    opts:["\\(3i\\) y \\(-3i\\)","\\(3\\) y \\(-3\\)","\\(\\sqrt{9}i\\) únicamente","\\(9i\\) y \\(-9i\\)"],
+    ans:0,
+    exp:"\\(-9=9e^{i\\pi}\\); raíces: \\(3e^{i\\pi/2}=3i\\) y \\(3e^{i3\\pi/2}=-3i\\)."
+  },
+  {
+    id:40, tag:"5.5",
+    q:"Las raíces \\(n\\)-ésimas de la unidad están distribuidas en el plano complejo en los vértices de:",
+    opts:["Un polígono regular de \\(n\\) lados inscrito en la circunferencia unitaria","Un polígono regular de \\(n\\) lados con circunradio \\(n\\)","Una espiral de \\(n\\) puntos","Un segmento de la recta real"],
+    ans:0,
+    exp:"Todas tienen módulo 1 (están en \\(|z|=1\\)) y argumentos \\(2\\pi k/n\\) equiespaciados, formando un polígono regular de \\(n\\) vértices."
+  }
+];
+
+// Shuffle options while keeping track of correct answer
+function shuffleQuestion(q) {
+  const indices = [0,1,2,3];
+  for (let i=3;i>0;i--){const j=Math.floor(Math.random()*(i+1));[indices[i],indices[j]]=[indices[j],indices[i]];}
+  const newOpts = indices.map(i=>q.opts[i]);
+  const newAns = indices.indexOf(q.ans);
+  return {...q, opts:newOpts, ans:newAns};
+}
+
+const shuffled = QUESTIONS.map(shuffleQuestion);
+let answered = {};
+let timerInterval;
+let secondsLeft = 3600;
+let startTime = Date.now();
+
+function renderKaTeX(el) {
+  el.querySelectorAll('.katex-src').forEach(span => {
+    try { katex.render(span.dataset.tex, span, {throwOnError:false, displayMode:false}); }
+    catch(e){}
+  });
+}
+
+function tex(str) {
+  return `<span class="katex-src" data-tex="${str.replace(/"/g,'&quot;')}"></span>`;
+}
+
+function parseText(str) {
+  return str.replace(/\\\((.*?)\\\)/g, (_, t)=>tex(t));
+}
+
+function buildQuiz() {
+  const container = document.getElementById('quiz-container');
+  container.innerHTML = '';
+  shuffled.forEach((q,qi)=>{
+    const block = document.createElement('div');
+    block.className = 'q-block';
+    block.id = `q${q.id}`;
+
+    const hdr = document.createElement('div');
+    hdr.className = 'q-header';
+    hdr.innerHTML = `<span class="q-num">P${qi+1}</span><span class="q-text">${parseText(q.q)}</span><span class="q-tag">${q.tag}</span>`;
+    block.appendChild(hdr);
+
+    const opts = document.createElement('div');
+    opts.className = 'q-options';
+    const letters = ['a','b','c','d'];
+    q.opts.forEach((opt,oi)=>{
+      const div = document.createElement('div');
+      div.className = 'opt';
+      div.id = `q${q.id}_o${oi}`;
+      div.innerHTML = `<span class="opt-letter">${letters[oi]}</span><span>${parseText(opt)}</span>`;
+      div.onclick = ()=>selectOpt(q.id, oi, q.ans, q.opts.length);
+      opts.appendChild(div);
+    });
+    block.appendChild(opts);
+
+    const exp = document.createElement('div');
+    exp.className = 'explanation';
+    exp.id = `exp${q.id}`;
+    exp.innerHTML = '💡 ' + parseText(q.exp);
+    block.appendChild(exp);
+
+    container.appendChild(block);
+  });
+
+  // Render KaTeX after DOM is ready
+  setTimeout(()=>renderKaTeX(document.body),50);
+  startTimer();
+}
+
+function selectOpt(qid, oi, correct, total) {
+  if (answered[qid] !== undefined) return;
+  answered[qid] = oi;
+  updateProgress();
+
+  const block = document.getElementById(`q${qid}`);
+  for (let i=0;i<total;i++) {
+    const el = document.getElementById(`q${qid}_o${i}`);
+    el.classList.add('disabled');
+    if (i===correct) el.classList.add('correct');
+    else if (i===oi && oi!==correct) el.classList.add('wrong');
+  }
+  if (oi===correct) block.classList.add('answered-ok');
+  else block.classList.add('answered-err');
+
+  document.getElementById(`exp${qid}`).classList.add('show');
+  setTimeout(()=>renderKaTeX(document.getElementById(`exp${qid}`)),30);
+}
+
+function updateProgress() {
+  const n = Object.keys(answered).length;
+  document.getElementById('progress-text').textContent = `${n} / 40`;
+  document.getElementById('bar-inner').style.width = (n/40*100)+'%';
+}
+
+function startTimer() {
+  timerInterval = setInterval(()=>{
+    secondsLeft--;
+    if (secondsLeft<=0) { clearInterval(timerInterval); submitQuiz(); return; }
+    const m = Math.floor(secondsLeft/60).toString().padStart(2,'0');
+    const s = (secondsLeft%60).toString().padStart(2,'0');
+    const el = document.getElementById('timer-display');
+    el.textContent = `${m}:${s}`;
+    if (secondsLeft<=300) el.style.color='var(--err)';
+  },1000);
+}
+
+function submitQuiz() {
+  clearInterval(timerInterval);
+  let correct=0, wrong=0, skip=0;
+  const topicData={};
+  shuffled.forEach(q=>{
+    if (!topicData[q.tag]) topicData[q.tag]={ok:0,total:0};
+    topicData[q.tag].total++;
+    if (answered[q.id]===undefined) skip++;
+    else if (answered[q.id]===q.ans) { correct++; topicData[q.tag].ok++; }
+    else wrong++;
+  });
+  const pct = correct/40;
+  const nota = (1 + pct*6).toFixed(1);
+  const elapsed = Math.floor((Date.now()-startTime)/1000);
+  const em = Math.floor(elapsed/60).toString().padStart(2,'0');
+  const es = (elapsed%60).toString().padStart(2,'0');
+
+  document.getElementById('score-display').textContent = correct+'/40';
+  document.getElementById('score-label').textContent = `respuestas correctas — ${(pct*100).toFixed(0)}%`;
+  let notaColor = pct>=0.7?'var(--ok)':pct>=0.5?'var(--warn)':'var(--err)';
+  document.getElementById('nota-display').innerHTML = `<span style="color:${notaColor};font-size:1.3rem">Nota: ${nota}</span>`;
+  document.getElementById('stat-ok').textContent = correct;
+  document.getElementById('stat-err').textContent = wrong;
+  document.getElementById('stat-skip').textContent = skip;
+  document.getElementById('stat-time').textContent = `${em}:${es}`;
+
+  const tagLabels = {'5.1':'Definición C','5.2':'Operatoria','5.3':'Geometría','5.4':'Formas','5.5':'De Moivre'};
+  const tr = document.getElementById('topic-rows');
+  tr.innerHTML='';
+  Object.entries(topicData).forEach(([tag,d])=>{
+    const p = d.total?Math.round(d.ok/d.total*100):0;
+    tr.innerHTML+=`<div class="topic-row">
+      <span class="topic-name">${tagLabels[tag]||tag}</span>
+      <div class="topic-bar-wrap"><div class="topic-bar" style="width:${p}%;background:${p>=70?'var(--ok)':p>=50?'var(--warn)':'var(--err)'}"></div></div>
+      <span class="topic-pct" style="color:${p>=70?'var(--ok)':p>=50?'var(--warn)':'var(--err)'}">${p}%</span>
+    </div>`;
+  });
+
+  const panel = document.getElementById('results-panel');
+  panel.style.display='block';
+  panel.scrollIntoView({behavior:'smooth'});
+  document.getElementById('submit-btn').style.display='none';
+}
+
+function restartQuiz() {
+  answered={};
+  secondsLeft=3600;
+  startTime=Date.now();
+  document.getElementById('results-panel').style.display='none';
+  document.getElementById('submit-btn').style.display='block';
+  document.getElementById('timer-display').style.color='var(--warn)';
+  document.getElementById('bar-inner').style.width='0%';
+  document.getElementById('progress-text').textContent='0 / 40';
+  // Re-shuffle
+  for(let i=0;i<shuffled.length;i++) {
+    const q = shuffleQuestion(QUESTIONS[i]);
+    shuffled[i].opts=q.opts; shuffled[i].ans=q.ans;
+  }
+  buildQuiz();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+buildQuiz();
+</script>
+</body>
+</html>
